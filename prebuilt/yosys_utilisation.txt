@@ -1,0 +1,46 @@
+
+184. Printing statistics.
+
+=== nanodeco ===
+
+        +----------Local Count, excluding submodules.
+        | 
+    15120 wires
+    38380 wire bits
+    15120 public wires
+    38380 public wire bits
+       32 ports
+       86 port bits
+    23509 cells
+      259   $scopeinfo
+     2162   ALU
+        1   CLKDIV
+      417   DFF
+       14   DFFC
+      637   DFFCE
+     4476   DFFE
+       23   DFFN
+       20   DFFPE
+      207   DFFR
+     2270   DFFRE
+       26   DFFS
+      267   DFFSE
+        5   DPB
+       11   DPX9B
+        1   GND
+        4   IBUF
+       32   IOBUF
+      129   LUT1
+     2465   LUT2
+     4576   LUT3
+     5401   LUT4
+        6   MULT18X18
+        1   MULT9X9
+       50   OBUF
+        3   OSER10
+       16   RAM16SDP4
+       23   SPX9
+        4   TLVDS_OBUF
+        1   VCC
+        2   rPLL
+
