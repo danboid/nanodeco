@@ -5,6 +5,12 @@ NanoDeco is a port of Jotego's **jtkarnov** MiSTer core (from
 Data East's *Karnov*, *Chelnov* and *Wonder Planet* arcade games on the
 Sipeed Tang Nano 20K.
 
+<img src="karnov-cab.jpg" alt="Karnov arcade cabinet" />
+
+<img src="chelnov-cab.jpg" alt="Chelnov arcade cabinet" />
+
+<img src="karnov-PCB.jpg" alt="Karnov PCB" />
+
 ## Features
 
 * an on-screen menu to pick **Karnov**, **Chelnov** or **Wonder Planet**;
