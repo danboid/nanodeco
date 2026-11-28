@@ -7,6 +7,13 @@ Sipeed Tang Nano 20K.
 
 Wonder Planet hasn't really been tested and is displayed sideways.
 
+Before anyone asks, the Nano 20K does not have enough logic cells
+to handle Drogon Ninja or Robocop. Both of these should be possible on
+the Tang Primer 25K or above but I don't own any other Tang boards.
+
+NanoDeco uses the flash memory integrated into the Nano to store the roms
+so you do not need a micro SD card to use NanoDeco.
+
 <img src="karnov-cab.jpg" alt="Karnov arcade cabinet" />
 
 <img src="chelnov-cab.jpg" alt="Chelnov arcade cabinet" />
@@ -24,16 +31,62 @@ Wonder Planet hasn't really been tested and is displayed sideways.
 * the same sound on the board's MAX98357A speaker amplifier;
 * status LEDs to help find problems on the board.
 
-**Status: Karnov and Chelnov run on the board** with picture and sound
-(HDMI audio confirmed). Wonder Planet support is new in this build and has
-not been tried on the board yet (see "Wonder Planet" below). The long-running black/garbage screen on earlier builds
-was the SDRAM data bus: Yosys silently turned JTFRAME's tri-state data
-output into an always-driven output, so every SDRAM read returned the
-FPGA's own last write data (see patch 8 under "Patches"). See "What has and
-hasn't been verified" below.
-
 The game logic is unmodified jtcores. This repository has the Tang board
 layer, the JTFRAME-generated glue, and a few small, documented patches.
+
+## Quick start (no building needed)
+
+You need:
+
+* **Python 3** (nothing else to install for the ROM step);
+* **openFPGALoader** (to write to the Tang Nano 20K);
+* your own MAME ROM sets **`karnov.zip`**, **`chelnov.zip`** and/or
+  **`wndrplnt.zip`**.
+* A USB C cable to connect your Nano to your PC to program it.
+
+You do not need jtcores, jtframe or any FPGA tools for this and nor do you need
+a micro SD card.
+
+1. **Make the ROM image** from your zips. `tools/mkflash.py` uses the MRA
+   files in `tools/mra/` (from jotego/jtbin) to assemble each game, checks
+   the result against the MRA's checksum, and adds the default DIP
+   switches and volume:
+
+   ```sh
+   python3 tools/mkflash.py --romdir /path/to/folder/with/the/zips
+   ```
+
+   It writes `nanodeco_roms.bin`. You don't need all three games. A game is
+   left out of the image if its zip is missing, if a file is missing from
+   the zip, or if a file's CRC or the assembled ROM's checksum doesn't match
+   the MRA (your zip is then from a different MAME version or set; the MRAs
+   are for MAME 0.282). `--force` includes mismatching games anyway.
+
+   At power-up NanoDeco reads the header of each game slot in flash, and
+   the menu only lists the games it finds there. If there are none, the
+   menu says so.
+
+2. **Write the ROM image** to the board's flash at 0x300000:
+
+   ```sh
+   openFPGALoader -b tangnano20k --external-flash -o 0x300000 nanodeco_roms.bin
+   ```
+
+   Under older versions of openFPGALoader there is no need for the `-b tangnano20k` parameter.
+
+3. **Write the bitstream** (the prebuilt one, or your own build):
+
+   ```sh
+   openFPGALoader -b tangnano20k -f prebuilt/nanodeco.fs
+   ```
+
+   Steps 2 and 3 can be done in either order. Each only needs repeating if
+   that part changes.
+
+Flash layout: bitstream at 0 (about 0.9 MB), Karnov at 0x300000, Chelnov
+at 0x480000, Wonder Planet at 0x600000, 1.5 MB each, ending at 0x780000.
+Each game slot starts with a 16-byte header (length, DIP switches, volume)
+that the FPGA's loader reads.
 
 ## Hardware
 
@@ -46,15 +99,7 @@ layer, the JTFRAME-generated glue, and a few small, documented patches.
 | SPI flash | on-board (59-63) | MSPI pins used as GPIO after configuration |
 | LEDs | 15-20 | see "Status LEDs" |
 
-The pad pins and pull-ups are the same as in SNESTang and
-[UzeTang](https://github.com/danboid/UzeTang).
-
-**A PCB with two SNES controller ports:** UzeTang has an
-[experimental PCB](https://github.com/danboid/UzeTang/tree/main/PCB) for
-the Tang Nano 20K that fits the Uzebox 3D-printed case. It uses the same
-controller pins as NanoDeco (pad 1: latch 28, clock 27, data 25; pad 2:
-latch 29, clock 26, data 30), so it should work with NanoDeco too. It hasn't
-been tested yet, by UzeTang or with NanoDeco, so build it at your own risk.
+The pad pins and pull-ups are the same as in SNESTang and [UzeTang](https://github.com/danboid/UzeTang).
 
 Controls (the same buttons in all three games). On Chelnov, SELECT goes to
 the game's second coin slot: its first slot can only be set to give 2 or
@@ -69,8 +114,16 @@ second one defaults to 1 coin = 1 credit.
 | Y | twist | - |
 | SELECT | coin | coin |
 | START | start | start |
- In the menu, UP/DOWN chooses the game and A or START loads it.
+
+In the menu, UP/DOWN chooses the game and A or START loads it.
 In a game, hold **SELECT+START for 2 seconds** to go back to the menu.
+
+**A PCB with two SNES controller ports:** UzeTang has an
+[experimental PCB](https://github.com/danboid/UzeTang/tree/main/PCB) for
+the Tang Nano 20K that fits the Uzebox 3D-printed case. It uses the same
+controller pins as NanoDeco (pad 1: latch 28, clock 27, data 25; pad 2:
+latch 29, clock 26, data 30), so it should work with NanoDeco too. It hasn't
+been tested yet, by UzeTang or with NanoDeco, so build it at your own risk.
 
 ## SDRAM timing
 
@@ -104,73 +157,6 @@ If a game shows a black screen, LEDs 2-4 say where it stops. For example,
 LED 3 off means the 68000 isn't running its program; LED 4 on with a black
 picture means the game is drawing but the picture is lost on the way to the
 HDMI output.
-
-## Quick start (no building needed)
-
-You need:
-
-* **Python 3** (nothing else to install for the ROM step);
-* **openFPGALoader** (to write to the Tang Nano 20K);
-* your own MAME ROM sets **`karnov.zip`**, **`chelnov.zip`** and/or
-  **`wndrplnt.zip`**.
-
-You do not need jtcores, jtframe or any FPGA tools for this.
-
-1. **Make the ROM image** from your zips. `tools/mkflash.py` uses the MRA
-   files in `tools/mra/` (from jotego/jtbin) to assemble each game, checks
-   the result against the MRA's checksum, and adds the default DIP
-   switches and volume:
-
-   ```sh
-   python3 tools/mkflash.py --romdir /path/to/folder/with/the/zips
-   ```
-
-   It writes `nanodeco_roms.bin`. You don't need all three games. A game is
-   left out of the image if its zip is missing, if a file is missing from
-   the zip, or if a file's CRC or the assembled ROM's checksum doesn't match
-   the MRA (your zip is then from a different MAME version or set; the MRAs
-   are for MAME 0.282). `--force` includes mismatching games anyway.
-
-   At power-up NanoDeco reads the header of each game slot in flash, and
-   the menu only lists the games it finds there. If there are none, the
-   menu says so.
-
-2. **Write the ROM image** to the board's flash at 0x300000:
-
-   ```sh
-   openFPGALoader -b tangnano20k --external-flash -o 0x300000 nanodeco_roms.bin
-   ```
-   
-   Under older versions of openFPGALoader there is no need for the `-b tangnano20k` parameter.
-
-3. **Write the bitstream** (the prebuilt one, or your own build):
-
-   ```sh
-   openFPGALoader -b tangnano20k -f prebuilt/nanodeco.fs
-   ```
-
-   Steps 2 and 3 can be done in either order. Each only needs repeating if
-   that part changes.
-
-Flash layout: bitstream at 0 (about 0.9 MB), Karnov at 0x300000, Chelnov
-at 0x480000, Wonder Planet at 0x600000, 1.5 MB each, ending at 0x780000.
-Each game slot starts with a 16-byte header (length, DIP switches, volume)
-that the FPGA's loader reads.
-
-### Wonder Planet
-
-* **You need a current MAME set.** Wonder Planet's protection
-  microcontroller program (`ea.k14`) was dumped later than the rest of the
-  game, so older `wndrplnt.zip` sets don't have it, and the game can't run
-  without it. `mkflash.py` says so if it's missing. The bundled MRA is for
-  MAME 0.282.
-* **It's a vertical game, and NanoDeco shows it sideways.** The arcade
-  machine had its monitor turned on its side. MiSTer rotates the picture
-  with a frame buffer; NanoDeco has no room for one (the FPGA is full), so
-  the picture comes out rotated by 90 degrees. Turn the display on its side,
-  or play it sideways.
-* The core detects Wonder Planet from its ROM by itself (Jotego's
-  `wndrplnt` flag in `jtkarnov_game.v`); it uses the same bitstream.
 
 ## Building the bitstream yourself (optional)
 
