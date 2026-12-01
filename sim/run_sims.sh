@@ -18,6 +18,9 @@ done
 echo "== 8051 microcode equivalence"
 sed 's/^module jt8051_ctrl(/module jt8051_ctrl_dict(/' $P/src/jt8051_patch/jt8051_ctrl.v > ctrl_dict.v
 iverilog -g2012 -o ucode -I$P/gen $P/sim/tb_ucode.v ctrl_dict.v $JTCORES/modules/jt8051/hdl/jt8051_ctrl.v && vvp -n ucode | tail -2 | head -1
+echo "== Menu text in block RAM against the previous version (17 frames, about 7 minutes)"
+iverilog -g2012 -DHDMI_NO_SERIALIZER -o menu $P/sim/menu/tb_menu.v $P/src/tang_video.v $P/sim/menu/tang_video_old.v \
+  $P/src/hdmi_lite.v $J/video/jtframe_font.v $J/ram/jtframe_ram.v $P/sim/gowin/gowin_stubs.v && vvp -n menu | grep "menu text:"
 echo "== HDMI encoder (UzeTang checker, 768x544 mode)"
 iverilog -DHDMI_NO_SERIALIZER -o hdmi $P/sim/hdmi/tb_hdmi.v $P/src/hdmi_lite.v && vvp -n hdmi > /dev/null && python3 $P/sim/hdmi/check_hdmi.py | tail -3
 echo "== I2S"; iverilog -g2012 -o i2s $P/sim/tb_i2s.v $P/src/tang_i2s.v && vvp -n i2s | tail -2 | head -1

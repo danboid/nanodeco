@@ -35,11 +35,6 @@ module tang_video(
     input       [1:0] sel,          // 0 = Karnov, 1 = Chelnov, 2 = Wonder Planet
     input       [2:0] avail,        // games found in flash
     input       [5:0] progress,     // 0..39 progress bar while loading
-    // writes into the menu text (SDRAM timing map), game clock domain.
-    // Bit 7 of a character draws it highlighted.
-    input      [10:0] txt_waddr,
-    input       [7:0] txt_wdata,
-    input             txt_we,
 
     // HDMI clocks
     input             clk_pixel,
@@ -151,7 +146,22 @@ reg  [2:0] s1_fx, s2_fx, s1_fy;
 reg  [7:0] font_q;
 
 initial $readmemh("menu_text.hex", txtrom);
-always @(posedge clk) if( txt_we ) txtrom[txt_waddr] <= txt_wdata;
+
+// The menu text is a ROM read through a register, so that it goes in block
+// RAM. It used to have a write port (for the SDRAM timing map, tied off) and
+// was read through the multiplexer below before the register, so Yosys
+// couldn't use a block RAM and built the 2 KB of text from LUTs instead
+// (about 230 LUT4 more, with Yosys 0.71). It is read one pixel ahead (pixel
+// cx+2, the next stage-0 pixel), so txt_q holds the character of the
+// stage-0 pixel.
+wire       wrapb = cx >= 10'd798;
+wire [9:0] xb    = cx == 10'd798 ? 10'd0 : cx == 10'd799 ? 10'd1 : cx + 10'd2;
+wire [9:0] yb    = cy + { 9'd0, wrapb };
+wire [4:0] trow_b = yb[8:4];
+wire       loadrow_b = trow_b == 5'd20 || trow_b == 5'd22;
+wire [10:0] taddr_b = { (loadrow_b && !load_s[1]) ? 5'd0 : trow_b, xb[9:4] };
+reg  [7:0] txt_q;
+always @(posedge clk_pixel) txt_q <= txtrom[taddr_b];
 
 // rows used by the menu (see menu_text.hex):
 //   rows 11, 13, 15: KARNOV, CHELNOV, WONDER PLANET   row 20: loading message
@@ -163,13 +173,11 @@ always @(posedge clk_pixel) begin av_s0 <= avail; av_s <= av_s0; end
 wire       hide    = (trow == 5'd11 && !av_s[0]) || (trow == 5'd13 && !av_s[1]) ||
                      (trow == 5'd15 && !av_s[2]) || (trow == 5'd19 && av_s != 3'd0);
 wire       arrow   = tcol == 6'd14 && row_sel && av_s != 3'd0;
-wire       loadrow = trow == 5'd20 || trow == 5'd22;
-wire [10:0] taddr  = { (loadrow && !load_s[1]) ? 5'd0 : trow, tcol };
 
 always @(posedge clk_pixel) begin
     // stage 1
     lb_ra   <= { ya[4:1], src };
-    chr     <= arrow ? 8'h3e : hide ? 8'h20 : txtrom[taddr];
+    chr     <= arrow ? 8'h3e : hide ? 8'h20 : txt_q;
     s1_game <= in_game;
     s1_fx   <= xa[3:1];
     s1_fy   <= ya[3:1];

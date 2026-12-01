@@ -327,19 +327,6 @@ wire        cal_we, cal_rd, cal_sdram_rst;
 wire [15:0] cal_good;
 wire        cal_sweeping;
 
-// SDRAM timing map in the menu text (row 19, columns 16-31, see
-// tang_video.v): '+' passed, 'X' failed, '.' not tested yet. The phase in
-// use is highlighted (bit 7). One cell is refreshed per clock.
-reg   [3:0] map_i = 0;
-reg  [10:0] map_addr = { 5'd19, 6'd16 };   // a map cell, never another text cell
-reg   [7:0] map_chr  = 8'h2e;
-always @(posedge clk) begin
-    map_i    <= map_i + 4'd1;
-    map_addr <= { 5'd19, 2'b01, map_i };    // columns 16-31
-    map_chr  <= { map_i == cal_setting && !cal_busy,
-                  (cal_sweeping && map_i >= cal_setting) ? 7'h2e : cal_good[map_i] ? 7'h2b : 7'h58 };
-end
-
 // ---------------------------------------------------------------------------
 // Game + JTFRAME memory glue
 wire [21:0] ba0_addr, ba1_addr, ba2_addr, ba3_addr, prog_addr;
@@ -525,9 +512,6 @@ tang_video u_video(
     .sel        ( sel           ),
     .avail      ( avail         ),
     .progress   ( ioctl_addr[20:15] ),
-    .txt_waddr  ( map_addr      ),
-    .txt_wdata  ( map_chr       ),
-    .txt_we     ( 1'b0          ),
     .clk_pixel  ( clk_pixel     ),
     .clk_tmds   ( clk_tmds      ),
     .hdmi_rst   ( hrst_s[2]     ),
